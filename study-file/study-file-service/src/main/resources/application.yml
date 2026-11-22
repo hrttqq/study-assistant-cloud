@@ -13,14 +13,15 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/study_file?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
 
   cloud:
     nacos:
       discovery:
-        server-addr: ${NACOS_SERVER_ADDR}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: public
 
 # MyBatis-Plus
 mybatis-plus:
@@ -37,10 +38,10 @@ mybatis-plus:
 study:
   file:
     qiniu:
-      access-key: ${QINIU_ACCESS_KEY}
-      secret-key: ${QINIU_SECRET_KEY}
-      bucket: ${QINIU_BUCKET}
-      domain: ${QINIU_DOMAIN}
+      access-key: ${QINIU_ACCESS_KEY:7YdbSf9AILpiLSpK1DMGmd2K3H-Z4sa5Qgk_RiL_}
+      secret-key: ${QINIU_SECRET_KEY:PDxmDHT7x0QiLEKMlbWtKn7BY1g7XGo2rlfmiBC8}
+      bucket: ${QINIU_BUCKET:study-assistant-bucket}
+      domain: ${QINIU_DOMAIN:tol4eqbye.hn-bkt.clouddn.com}
       download-expire-seconds: 300
       max-file-size: 52428800
 

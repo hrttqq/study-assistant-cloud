@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/file")
+@RequestMapping("/files")
 public class StudyFileController {
 
     @Autowired
@@ -41,9 +41,7 @@ public class StudyFileController {
     public ResultMode<StudyFileResponse> upload(
             @RequestParam("file") MultipartFile file) {
 
-        return wrap(
-                studyFileService.upload(
-                        currentUserId(), file));
+        return wrap(studyFileService.upload(currentUserId(), file));
     }
 
     /**

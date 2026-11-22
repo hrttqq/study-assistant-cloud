@@ -293,9 +293,9 @@ public class StudyFileServiceImpl implements StudyFileService {
         String date = LocalDateTime.now()
                 .toLocalDate()
                 .toString()
-                .replace("-", "/");
+                .replace("-", "");
 
-        return "study/" + studyUserId
+        return "studyFile/" + studyUserId
                 + "/" + date
                 + "/" + UUID.randomUUID().toString().replace("-", "")
                 + extension;
