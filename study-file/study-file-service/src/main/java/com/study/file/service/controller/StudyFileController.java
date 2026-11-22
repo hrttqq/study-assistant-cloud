@@ -3,6 +3,7 @@ package com.study.file.service.controller;
 import com.study.common.core.constant.ServiceNamesConstant;
 import com.study.common.core.context.UserContext;
 import com.study.common.core.model.ResultMode;
+import com.study.file.api.dto.FileRelationRequest;
 import com.study.file.api.response.StudyFileResponse;
 import com.study.file.api.service.StudyFileService;
 import com.study.file.api.vo.StudyFileDownloadVO;
@@ -115,6 +116,21 @@ public class StudyFileController {
         result.setData(data);
 
         return result;
+    }
+
+
+    /**
+     * 将文件关联到考试项目。
+     */
+    @PostMapping("/relation/bind")
+    public ResultMode<Void> bindRelation(
+            @RequestBody FileRelationRequest request) {
+
+        studyFileService.bindRelation(
+                currentUserId(),
+                request);
+
+        return wrap(null);
     }
 
 }

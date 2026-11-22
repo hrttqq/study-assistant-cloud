@@ -1,9 +1,11 @@
 package com.study.file.service.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.study.exam.api.response.UserExamResponse;
 import com.study.file.api.dto.FileRelationRequest;
 import com.study.file.api.entity.StudyFileEntity;
 import com.study.file.api.entity.StudyFileRelationEntity;
+import com.study.file.api.feign.StudyExamApiService;
 import com.study.file.api.response.StudyFileResponse;
 import com.study.file.api.service.StudyFileService;
 import com.study.file.api.vo.StudyFileDownloadVO;
@@ -28,6 +30,9 @@ import java.util.UUID;
 @Service
 @Slf4j
 public class StudyFileServiceImpl implements StudyFileService {
+
+    @Autowired
+    private StudyExamApiService studyExamApiService;
 
     @Autowired
     private StudyFileMapper studyFileMapper;
@@ -79,7 +84,7 @@ public class StudyFileServiceImpl implements StudyFileService {
         try (var inputStream = file.getInputStream()) {
             storageProvider.upload(
                     fileKey,
-                    file.getInputStream(),
+                    inputStream,
                     file.getSize(),
                     file.getContentType());
 
@@ -229,7 +234,6 @@ public class StudyFileServiceImpl implements StudyFileService {
         // 云端删除成功后，再删除数据库记录
         storageProvider.delete(entity.getFileKey());
 
-        studyFileMapper.deleteById(fileId);
 
         relationMapper.delete(
                 new LambdaQueryWrapper<StudyFileRelationEntity>()
@@ -334,15 +338,23 @@ public class StudyFileServiceImpl implements StudyFileService {
                 || request.getBusinessId() == null
                 || request.getBusinessType() == null
                 || request.getBusinessType().isBlank()) {
+
             throw new IllegalArgumentException("关联参数不完整");
         }
 
-        // 先验证文件属于当前用户
+        // 1. 校验文件归属
         requireOwnedFile(studyUserId, request.getFileId());
 
-        // 防止重复关联
+        // 2. 校验考试项目归属
+        validateBusinessOwnership(
+                studyUserId,
+                request.getBusinessType(),
+                request.getBusinessId());
+
+        // 3. 检查是否已经关联
         Long count = relationMapper.selectCount(
                 new LambdaQueryWrapper<StudyFileRelationEntity>()
+                        .eq(StudyFileRelationEntity::getStudyUserId, studyUserId)
                         .eq(StudyFileRelationEntity::getFileId, request.getFileId())
                         .eq(StudyFileRelationEntity::getBusinessType, request.getBusinessType())
                         .eq(StudyFileRelationEntity::getBusinessId, request.getBusinessId()));
@@ -351,6 +363,7 @@ public class StudyFileServiceImpl implements StudyFileService {
             return;
         }
 
+        // 4. 创建关联记录
         StudyFileRelationEntity entity =
                 new StudyFileRelationEntity();
 
@@ -362,5 +375,36 @@ public class StudyFileServiceImpl implements StudyFileService {
         entity.setCreateTime(LocalDateTime.now());
 
         relationMapper.insert(entity);
+    }
+
+    /**
+     * 验证用户考试项目归属。
+     *
+     * 当前只支持 USER_EXAM 类型的业务关联。
+     */
+    private void validateBusinessOwnership(
+            String studyUserId,
+            String businessType,
+            Long businessId) {
+
+        if (!"USER_EXAM".equals(businessType)) {
+            throw new IllegalArgumentException(
+                    "暂不支持的业务类型：" + businessType);
+        }
+
+        UserExamResponse userExam =
+                studyExamApiService.getUserExam(businessId);
+
+        if (userExam == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "考试项目不存在");
+        }
+
+        if (!studyUserId.equals(userExam.getStudyUserId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "无权关联该考试项目");
+        }
     }
 }

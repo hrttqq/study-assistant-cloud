@@ -23,6 +23,10 @@ spring:
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
         namespace: public
 
+
+studyExam:
+  host: ${STUDY_EXAM_HOST:http://127.0.0.1:8089}
+
 # MyBatis-Plus
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml

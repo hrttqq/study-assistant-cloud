@@ -18,6 +18,12 @@
             <artifactId>study-common</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- 考试模块 API：用于复用 UserExamResponse -->
+        <dependency>
+            <groupId>com.study</groupId>
+            <artifactId>study-exam-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-annotation</artifactId>
