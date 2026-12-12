@@ -1,11 +1,225 @@
 package com.study.ai.service.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.study.ai.api.constant.AiConstants;
+import com.study.ai.api.entity.AiTaskEntity;
+import com.study.ai.api.enums.AiTaskStageEnum;
+import com.study.ai.api.enums.AiTaskStatusEnum;
+import com.study.ai.api.response.AiTaskResponse;
 import com.study.ai.api.service.AiTaskService;
+import com.study.ai.service.config.AiProperties;
+import com.study.ai.service.mapper.AiTaskMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
-/**
- * AiTask service implementation.
- */
+import java.time.LocalDateTime;
+import java.util.Objects;
+
 @Service
+@RequiredArgsConstructor
 public class AiTaskServiceImpl implements AiTaskService {
+
+    private final AiTaskMapper aiTaskMapper;
+
+    private final AiProperties aiProperties;
+
+    @Override
+    public AiTaskResponse createTask(AiTaskEntity entity) {
+
+        AiTaskEntity existing = findByIdempotencyKey(
+                entity.getStudyUserId(),
+                entity.getIdempotencyKey());
+
+        if (existing != null) {
+            validateSameRequest(existing, entity);
+            return toResponse(existing);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        entity.setStatus(AiTaskStatusEnum.PENDING.name());
+        entity.setCurrentStage(AiTaskStageEnum.CREATED.name());
+        entity.setProgress(AiConstants.INITIAL_PROGRESS);
+        entity.setPriority(0);
+        entity.setRetryCount(0);
+
+        if (entity.getMaxRetries() == null) {
+            entity.setMaxRetries(
+                    aiProperties.getTask().getMaxRetries());
+        }
+
+        entity.setExecutionVersion(0L);
+        entity.setDeleted(AiConstants.NOT_DELETED);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+
+        try {
+
+            aiTaskMapper.insert(entity);
+
+            return toResponse(entity);
+
+        } catch (DuplicateKeyException e) {
+
+            // 处理并发提交导致的唯一索引冲突
+            AiTaskEntity duplicate = findByIdempotencyKey(
+                    entity.getStudyUserId(),
+                    entity.getIdempotencyKey());
+
+            if (duplicate == null) {
+                throw e;
+            }
+
+            validateSameRequest(duplicate, entity);
+
+            return toResponse(duplicate);
+        }
+    }
+
+    @Override
+    public AiTaskResponse getTask(
+            String studyUserId,
+            Long taskId) {
+
+        AiTaskEntity entity = aiTaskMapper.selectOne(
+                new LambdaQueryWrapper<AiTaskEntity>()
+                        .eq(AiTaskEntity::getId, taskId)
+                        .eq(AiTaskEntity::getStudyUserId,
+                                studyUserId));
+
+        if (entity == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "任务不存在或无权访问");
+        }
+
+        return toResponse(entity);
+    }
+
+    private AiTaskEntity findByIdempotencyKey(
+            String studyUserId,
+            String idempotencyKey) {
+
+        return aiTaskMapper.selectOne(
+                new LambdaQueryWrapper<AiTaskEntity>()
+                        .eq(AiTaskEntity::getStudyUserId,
+                                studyUserId)
+                        .eq(AiTaskEntity::getIdempotencyKey,
+                                idempotencyKey));
+    }
+
+    private void validateSameRequest(
+            AiTaskEntity existing,
+            AiTaskEntity requested) {
+
+        boolean same =
+                Objects.equals(
+                        existing.getTaskType(),
+                        requested.getTaskType())
+                        && Objects.equals(
+                        existing.getUserExamId(),
+                        requested.getUserExamId())
+                        && Objects.equals(
+                        existing.getFileId(),
+                        requested.getFileId());
+
+        if (!same) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "幂等键已被其他任务使用");
+        }
+    }
+
+    private AiTaskResponse toResponse(AiTaskEntity entity) {
+
+        AiTaskResponse response = new AiTaskResponse();
+
+        response.setTaskId(String.valueOf(entity.getId()));
+
+        response.setUserExamId(
+                String.valueOf(entity.getUserExamId()));
+
+        if (entity.getFileId() != null) {
+            response.setFileId(
+                    String.valueOf(entity.getFileId()));
+        }
+
+        response.setTaskType(entity.getTaskType());
+        response.setTaskName(entity.getTaskName());
+        response.setStatus(entity.getStatus());
+        response.setCurrentStage(entity.getCurrentStage());
+        response.setProgress(entity.getProgress());
+        response.setRetryCount(entity.getRetryCount());
+        response.setMaxRetries(entity.getMaxRetries());
+        response.setErrorCode(entity.getErrorCode());
+        response.setErrorMessage(entity.getErrorMessage());
+        response.setCreateTime(entity.getCreateTime());
+        response.setStartedAt(entity.getStartedAt());
+        response.setFinishedAt(entity.getFinishedAt());
+
+        return response;
+    }
+
+    @Override
+    public AiTaskResponse retryTask(
+            String studyUserId,
+            Long taskId) {
+
+        AiTaskResponse task =
+                getTask(studyUserId, taskId);
+
+        if (!AiTaskStatusEnum.FAILED.name()
+                .equals(task.getStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "只有失败的任务才能重新执行");
+        }
+
+        int updated = aiTaskMapper.retryTask(
+                taskId,
+                studyUserId);
+
+        if (updated == 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "任务状态已发生变化，请刷新后重试");
+        }
+
+        return getTask(studyUserId, taskId);
+    }
+
+    @Override
+    public AiTaskResponse cancelTask(
+            String studyUserId,
+            Long taskId) {
+
+        AiTaskResponse task =
+                getTask(studyUserId, taskId);
+
+        if (!AiTaskStatusEnum.PENDING.name()
+                .equals(task.getStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "只有等待执行的任务才能取消");
+        }
+
+        int updated = aiTaskMapper.cancelTask(
+                taskId,
+                studyUserId);
+
+        if (updated == 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "任务状态已发生变化，请刷新后重试");
+        }
+
+        return getTask(studyUserId, taskId);
+    }
 }

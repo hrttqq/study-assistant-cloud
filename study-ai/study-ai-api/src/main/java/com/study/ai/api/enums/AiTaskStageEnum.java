@@ -1,4 +1,24 @@
 package com.study.ai.api.enums;
 
 public enum AiTaskStageEnum {
+
+    CREATED,
+
+    FILE_DOWNLOADING,
+
+    DOCUMENT_PARSING,
+
+    DOCUMENT_CHUNKING,
+
+    KNOWLEDGE_EXTRACTION,
+
+    KNOWLEDGE_MERGING,
+
+    PLAN_GENERATING,
+
+    RESULT_VALIDATING,
+
+    RESULT_PERSISTING,
+
+    COMPLETED
 }

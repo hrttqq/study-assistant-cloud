@@ -268,3 +268,52 @@ CREATE TABLE `ai_plan_draft`
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci
   COMMENT='AI学习计划草稿';
+
+
+CREATE TABLE `ai_model_call_log`
+(
+    `id`                  BIGINT NOT NULL COMMENT '调用记录ID',
+    `task_id`             BIGINT NOT NULL COMMENT '任务ID',
+    `study_user_id`       VARCHAR(32) NOT NULL COMMENT '用户ID',
+    `user_exam_id`        BIGINT NOT NULL COMMENT '考试项目ID',
+
+    `request_id`          VARCHAR(128) NOT NULL COMMENT '本地请求ID',
+    `provider_request_id` VARCHAR(128) DEFAULT NULL COMMENT '供应商请求ID',
+
+    `provider_code`       VARCHAR(64) NOT NULL COMMENT '模型供应商',
+    `model_code`          VARCHAR(128) NOT NULL COMMENT '模型名称',
+    `call_type`           VARCHAR(32) NOT NULL COMMENT '调用类型',
+    `prompt_version`      VARCHAR(32) DEFAULT NULL COMMENT '提示词版本',
+
+    `input_tokens`        BIGINT DEFAULT NULL,
+    `output_tokens`       BIGINT DEFAULT NULL,
+    `total_tokens`        BIGINT DEFAULT NULL,
+
+    `estimated_cost`      DECIMAL(18,8) DEFAULT NULL,
+    `currency`            VARCHAR(8) DEFAULT NULL,
+    `duration_ms`         BIGINT DEFAULT NULL,
+
+    `status`              VARCHAR(20) NOT NULL,
+    `error_code`          VARCHAR(64) DEFAULT NULL,
+    `error_message`       VARCHAR(1000) DEFAULT NULL,
+
+    `create_time`         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `update_time`         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (`id`),
+
+    UNIQUE KEY `uk_model_request` (`request_id`),
+
+    KEY `idx_task_call` (`task_id`),
+
+    KEY `idx_user_call_time`
+        (`study_user_id`, `create_time`),
+
+    KEY `idx_model_call_time`
+        (`provider_code`, `model_code`, `create_time`)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='AI模型调用日志';

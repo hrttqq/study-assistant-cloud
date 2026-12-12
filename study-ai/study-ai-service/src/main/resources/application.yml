@@ -5,6 +5,70 @@ spring:
   application:
     name: study-ai
 
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/study_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: public
+
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 10000
+
+studyFile:
+  host: ${STUDY_FILE_HOST:http://127.0.0.1:8085}
+
+studyExam:
+  host: ${STUDY_EXAM_HOST:http://127.0.0.1:8089}
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+  configuration:
+    map-underscore-to-camel-case: true
+
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+study:
+  ai:
+    task:
+      core-pool-size: 2
+      max-pool-size: 4
+      queue-capacity: 20
+
+      scan-interval-ms: 5000
+      scan-batch-size: 10
+
+      heartbeat-interval-ms: 30000
+      heartbeat-timeout-seconds: 180
+      recovery-interval-ms: 30000
+
+      max-retries: 3
+      retry-delay-seconds: 30
+
+      mock-enabled: ${AI_TASK_MOCK_ENABLED:true}
+
+    document:
+      max-file-size: 52428800
+      max-pages: 1000
+      chunk-size: 2000
+      chunk-overlap: 200
+
+
 management:
   endpoints:
     web:

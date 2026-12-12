@@ -1,7 +1,8 @@
 package com.study.ai.service.mapper;
 
-/**
- * AiDocumentChunk persistence contract skeleton.
- */
-public interface AiDocumentChunkMapper {
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.study.ai.api.entity.AiDocumentChunkEntity;
+
+public interface AiDocumentChunkMapper
+        extends BaseMapper<AiDocumentChunkEntity> {
 }

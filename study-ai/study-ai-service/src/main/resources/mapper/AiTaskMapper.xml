@@ -1,6 +1,241 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
 <mapper namespace="com.study.ai.service.mapper.AiTaskMapper">
+
+    <sql id="runningTaskCondition">
+        WHERE id = #{taskId}
+        AND status = 'RUNNING'
+        AND worker_id = #{workerId}
+        AND execution_version = #{executionVersion}
+        AND deleted = 0
+    </sql>
+
+    <!-- 查询等待执行的任务 -->
+    <select id="selectPendingTaskIds"
+            resultType="java.lang.Long">
+
+        SELECT id
+        FROM ai_task
+        WHERE status = 'PENDING'
+        AND deleted = 0
+        AND task_type = 'DOCUMENT_ANALYSIS'
+        AND (
+        next_retry_time IS NULL
+        OR next_retry_time &lt;= NOW()
+        )
+        ORDER BY priority DESC, create_time ASC, id ASC
+        LIMIT #{limit}
+
+    </select>
+
+    <!-- 原子领取任务 -->
+    <update id="claimTask">
+
+        UPDATE ai_task
+        SET status = 'RUNNING',
+        worker_id = #{workerId},
+        execution_version = execution_version + 1,
+        heartbeat_time = NOW(),
+        started_at = NOW(),
+        finished_at = NULL,
+        next_retry_time = NULL,
+        error_code = NULL,
+        error_message = NULL,
+        result_data = NULL,
+        current_stage = 'CREATED',
+        progress = 0,
+        update_time = NOW()
+        WHERE id = #{taskId}
+        AND status = 'PENDING'
+        AND deleted = 0
+        AND (
+        next_retry_time IS NULL
+        OR next_retry_time &lt;= NOW()
+        )
+
+    </update>
+
+    <!-- 更新心跳 -->
+    <update id="updateHeartbeat">
+
+        UPDATE ai_task
+        SET heartbeat_time = NOW(),
+        update_time = NOW()
+
+        <include refid="runningTaskCondition"/>
+
+    </update>
+
+    <!-- 更新任务进度 -->
+    <update id="updateProgress">
+
+        UPDATE ai_task
+        SET current_stage = #{stage},
+        progress = #{progress},
+        heartbeat_time = NOW(),
+        update_time = NOW()
+
+        <include refid="runningTaskCondition"/>
+
+        AND progress &lt;= #{progress}
+
+    </update>
+
+    <!-- 完成任务 -->
+    <update id="completeTask">
+
+        UPDATE ai_task
+        SET status = 'SUCCESS',
+        current_stage = 'COMPLETED',
+        progress = 100,
+        result_data = #{resultData},
+        finished_at = NOW(),
+        heartbeat_time = NULL,
+        worker_id = NULL,
+        update_time = NOW()
+
+        <include refid="runningTaskCondition"/>
+
+    </update>
+
+    <!-- 执行失败，判断是否允许自动重试 -->
+    <update id="failTask">
+
+        UPDATE ai_task
+        SET
+        status = CASE
+        WHEN #{retryable} = TRUE
+        AND retry_count &lt; max_retries
+        THEN 'PENDING'
+        ELSE 'FAILED'
+        END,
+
+        next_retry_time = CASE
+        WHEN status = 'PENDING'
+        THEN DATE_ADD(
+        NOW(),
+        INTERVAL #{retryDelaySeconds} SECOND
+        )
+        ELSE NULL
+        END,
+
+        retry_count = CASE
+        WHEN status = 'PENDING'
+        THEN retry_count + 1
+        ELSE retry_count
+        END,
+
+        finished_at = CASE
+        WHEN status = 'FAILED'
+        THEN NOW()
+        ELSE NULL
+        END,
+
+        error_code = #{errorCode},
+        error_message = #{errorMessage},
+        worker_id = NULL,
+        heartbeat_time = NULL,
+        update_time = NOW()
+
+        <include refid="runningTaskCondition"/>
+
+    </update>
+
+    <!-- 恢复心跳超时的任务 -->
+    <update id="recoverExpiredTasks">
+
+        UPDATE ai_task
+        SET
+        status = CASE
+        WHEN retry_count &lt; max_retries
+        THEN 'PENDING'
+        ELSE 'FAILED'
+        END,
+
+        next_retry_time = CASE
+        WHEN status = 'PENDING'
+        THEN DATE_ADD(
+        NOW(),
+        INTERVAL #{retryDelaySeconds} SECOND
+        )
+        ELSE NULL
+        END,
+
+        retry_count = CASE
+        WHEN status = 'PENDING'
+        THEN retry_count + 1
+        ELSE retry_count
+        END,
+
+        finished_at = CASE
+        WHEN status = 'FAILED'
+        THEN NOW()
+        ELSE NULL
+        END,
+
+        execution_version = execution_version + 1,
+
+        worker_id = NULL,
+        heartbeat_time = NULL,
+
+        error_code = 'WORKER_TIMEOUT',
+        error_message = '任务执行节点心跳超时',
+        update_time = NOW()
+
+        WHERE status = 'RUNNING'
+        AND deleted = 0
+        AND (
+        heartbeat_time IS NULL
+        OR heartbeat_time &lt; DATE_SUB(
+        NOW(),
+        INTERVAL #{timeoutSeconds} SECOND
+        )
+        )
+
+    </update>
+
+    <!-- 取消等待执行的任务 -->
+    <update id="cancelTask">
+
+        UPDATE ai_task
+        SET status = 'CANCELLED',
+        next_retry_time = NULL,
+        finished_at = NOW(),
+        update_time = NOW()
+        WHERE id = #{taskId}
+        AND study_user_id = #{studyUserId}
+        AND status = 'PENDING'
+        AND deleted = 0
+
+    </update>
+
+    <!-- 手动重试最终失败的任务 -->
+    <update id="retryTask">
+
+        UPDATE ai_task
+        SET status = 'PENDING',
+        retry_count = 0,
+        progress = 0,
+        current_stage = 'CREATED',
+        next_retry_time = NULL,
+        error_code = NULL,
+        error_message = NULL,
+        result_data = NULL,
+        started_at = NULL,
+        finished_at = NULL,
+        heartbeat_time = NULL,
+        worker_id = NULL,
+        execution_version = execution_version + 1,
+        update_time = NOW()
+        WHERE id = #{taskId}
+        AND study_user_id = #{studyUserId}
+        AND status = 'FAILED'
+        AND deleted = 0
+
+    </update>
+
 </mapper>

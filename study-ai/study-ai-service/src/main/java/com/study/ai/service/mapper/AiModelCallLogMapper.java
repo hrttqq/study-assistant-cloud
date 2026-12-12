@@ -1,7 +1,8 @@
 package com.study.ai.service.mapper;
 
-/**
- * AiModelCallLog persistence contract skeleton.
- */
-public interface AiModelCallLogMapper {
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.study.ai.api.entity.AiModelCallLogEntity;
+
+public interface AiModelCallLogMapper
+        extends BaseMapper<AiModelCallLogEntity> {
 }
