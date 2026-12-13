@@ -4,7 +4,7 @@ import com.study.ai.api.service.AiPlanService;
 import org.springframework.stereotype.Service;
 
 /**
- * AiPlan service implementation.
+ * AI 学习计划业务实现骨架，尚未实现计划生成和草稿确认操作。
  */
 @Service
 public class AiPlanServiceImpl implements AiPlanService {

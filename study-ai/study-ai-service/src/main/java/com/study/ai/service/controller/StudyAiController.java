@@ -9,10 +9,18 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * AI 服务基础接口，提供模块健康状态查询。
+ */
 @RestController
 @RequestMapping("/ai")
 public class StudyAiController {
 
+    /**
+     * 返回 AI 模块名称和基础运行状态，不执行外部依赖连通性检查。
+     *
+     * @return 模块名称和基础运行状态
+     */
     @GetMapping("/health")
     public ResultMode<Map<String, String>> health() {
         ResultMode<Map<String, String>> resultMode = new ResultMode<>();
