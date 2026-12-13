@@ -60,13 +60,17 @@ study:
       max-retries: 3
       retry-delay-seconds: 30
 
-      mock-enabled: ${AI_TASK_MOCK_ENABLED:true}
+      mock-enabled: ${AI_TASK_MOCK_ENABLED:false}
 
     document:
       max-file-size: 52428800
       max-pages: 1000
       chunk-size: 2000
       chunk-overlap: 200
+
+      temp-dir: ${AI_TEMP_DIR:${java.io.tmpdir}/study-ai}
+
+      allowed-download-hosts: ${STUDY_AI_ALLOWED_DOWNLOAD_HOSTS:}
 
 
 management:

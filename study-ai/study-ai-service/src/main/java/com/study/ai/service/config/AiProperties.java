@@ -3,6 +3,9 @@ package com.study.ai.service.config;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * AI 模块配置属性，绑定 study.ai 前缀，包含任务执行和文档处理参数。
  */
@@ -107,5 +110,17 @@ public class AiProperties {
          * 相邻文本块的重叠长度配置，默认 200，单位应与 chunkSize 保持一致。
          */
         private int chunkOverlap = 200;
+
+        /**
+         * 临时文件目录
+         */
+        private String tempDir = System.getProperty("java.io.tmpdir")
+                + "/study-ai";
+
+        /**
+         * 允许下载的文件域名。
+         * 必须配置实际七牛云下载域名。
+         */
+        private List<String> allowedDownloadHosts = new ArrayList<>();
     }
 }

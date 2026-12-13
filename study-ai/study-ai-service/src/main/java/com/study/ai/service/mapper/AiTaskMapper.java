@@ -101,4 +101,9 @@ public interface AiTaskMapper extends BaseMapper<AiTaskEntity> {
      * @return 受影响行数，1 表示更新成功，0 表示状态或归属不满足条件
      */
     int retryTask(@Param("taskId") Long taskId, @Param("studyUserId") String studyUserId);
+
+    /**
+     * 在事务内锁定并校验任务执行权。
+     */
+    Long lockExecutionOwner(@Param("taskId") Long taskId, @Param("workerId") String workerId, @Param("executionVersion") Long executionVersion);
 }

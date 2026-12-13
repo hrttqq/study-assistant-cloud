@@ -238,4 +238,18 @@
 
     </update>
 
+
+    <select id="lockExecutionOwner"
+            resultType="java.lang.Long">
+
+        SELECT id
+        FROM ai_task
+        WHERE id = #{taskId}
+        AND status = 'RUNNING'
+        AND worker_id = #{workerId}
+        AND execution_version = #{executionVersion}
+        AND deleted = 0
+        FOR UPDATE
+
+    </select>
 </mapper>
